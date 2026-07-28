@@ -79,33 +79,48 @@ export function Reveal({
   const clipHidden = "inset(0% 0% 100% 0%)";
   const clipVisible = "inset(0% 0% 0% 0%)";
 
+  // The observed element and the animated element are deliberately separate.
+  // Chrome factors `clip-path` into an IntersectionObserver's intersection rect,
+  // so the `mask` variant's hidden state (`inset(0% 0% 100% 0%)`) collapses that
+  // rect to zero height. Combined with the negative root margin below, the
+  // observer then reports the target as *not* intersecting — which means the clip
+  // that caused it is never lifted, and the content stays invisible forever. It
+  // showed up as gallery and showcase images that loaded but never appeared,
+  // intermittently, depending on whether the first observer callback happened to
+  // land before the clip was committed.
+  //
+  // Keeping the ref on an unstyled wrapper means the geometry being measured can
+  // never be altered by the animation itself. `h-full w-full` on the inner layer
+  // preserves percentage heights for children (the gallery's `h-full` images
+  // resolve against their grid row through both layers).
   return (
-    <motion.div
-      ref={ref}
-      initial={{
-        opacity: 0,
-        y: offsetY,
-        filter: initialBlur,
-        ...(mask && !prefersReducedMotion ? { clipPath: clipHidden } : {}),
-      }}
-      animate={
-        inView
-          ? {
-              opacity: 1,
-              y: 0,
-              filter: "blur(0px)",
-              ...(mask && !prefersReducedMotion ? { clipPath: clipVisible } : {}),
-            }
-          : {}
-      }
-      transition={{
-        duration: prefersReducedMotion ? 0.2 : mask ? 1.1 : 1,
-        delay: prefersReducedMotion ? 0 : delay,
-        ease: [0.16, 1, 0.3, 1],
-      }}
-      className={className}
-    >
-      {children}
-    </motion.div>
+    <div ref={ref} className={className}>
+      <motion.div
+        className="h-full w-full"
+        initial={{
+          opacity: 0,
+          y: offsetY,
+          filter: initialBlur,
+          ...(mask && !prefersReducedMotion ? { clipPath: clipHidden } : {}),
+        }}
+        animate={
+          inView
+            ? {
+                opacity: 1,
+                y: 0,
+                filter: "blur(0px)",
+                ...(mask && !prefersReducedMotion ? { clipPath: clipVisible } : {}),
+              }
+            : {}
+        }
+        transition={{
+          duration: prefersReducedMotion ? 0.2 : mask ? 1.1 : 1,
+          delay: prefersReducedMotion ? 0 : delay,
+          ease: [0.16, 1, 0.3, 1],
+        }}
+      >
+        {children}
+      </motion.div>
+    </div>
   );
 }
