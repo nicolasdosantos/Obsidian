@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
+import { emitPreloaderDone } from "@/lib/app-events";
+
 const DISPLAY_MS = 3200;
 const EXIT_DURATION = 1;
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -12,10 +14,19 @@ export function Preloader() {
 
   useEffect(() => {
     setMounted(true);
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion) {
+      // No overlay to wait for — release the hero intro immediately.
+      emitPreloaderDone();
+      return;
+    }
 
     setVisible(true);
-    const timer = setTimeout(() => setVisible(false), DISPLAY_MS);
+    // Signalled as the overlay *starts* dissolving, not after: the hero intro
+    // should already be underway as the curtain clears, not queued behind it.
+    const timer = setTimeout(() => {
+      setVisible(false);
+      emitPreloaderDone();
+    }, DISPLAY_MS);
     return () => clearTimeout(timer);
   }, [prefersReducedMotion]);
 

@@ -1,128 +1,64 @@
 import { useRef } from "react";
-import { motion, useScroll, useTransform } from "motion/react";
 
-import heroCar from "@/assets/images/hero-car.jpg";
-import { Reveal } from "@/components/common/Reveal";
-import { GlowButton } from "@/components/common/GlowButton";
+import { HeroBackdrop } from "./hero/HeroBackdrop";
+import { HeroCopy } from "./hero/HeroCopy";
+import { HeroScrollCue } from "./hero/HeroScrollCue";
+import { useHeroCinematic } from "./hero/use-hero-cinematic";
 
-const HERO_INDICATORS = [
-  { value: "+300", label: "Veículos atendidos" },
-  { value: "5.0★", label: "Avaliação Google" },
-  { value: "5 anos", label: "Garantia premium" },
-];
-
+/**
+ * Immersive hero: the cinematic clip is the entire background, the copy sits in
+ * a narrow left-hand column, and the right two thirds of the frame belong to the
+ * car.
+ *
+ * Responsibilities are split three ways:
+ * - this file owns the element refs and the layer stacking,
+ * - `hero/*` components own markup,
+ * - `use-hero-cinematic` owns every animation and the video's scroll coupling.
+ *
+ * The section renders at `100svh` (not `100vh`) so mobile browsers don't hide
+ * the bottom of the frame behind a collapsing URL bar.
+ */
 export function Hero() {
-  const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const y = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
-  const scale = useTransform(scrollYProgress, [0, 1], [1, 1.15]);
-  const opacity = useTransform(scrollYProgress, [0, 1], [1, 0.3]);
+  const sectionRef = useRef<HTMLElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const dissolveRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const cueRef = useRef<HTMLDivElement>(null);
+
+  useHeroCinematic({
+    sectionRef,
+    videoRef,
+    frameRef,
+    scrimRef,
+    dissolveRef,
+    contentRef,
+    cueRef,
+  });
 
   return (
-    <section ref={ref} className="relative min-h-[100svh] w-full overflow-hidden noise">
-      <motion.div style={{ y, scale }} className="absolute inset-0">
-        <img
-          src={heroCar}
-          alt="Porsche detalhamento"
-          className="h-full w-full object-cover"
-          fetchPriority="high"
-          decoding="async"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-background/70 via-background/40 to-background" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_20%,var(--background)_85%)]" />
-      </motion.div>
+    <section
+      ref={sectionRef}
+      id="inicio"
+      className="noise relative h-[100svh] w-full overflow-hidden bg-background"
+    >
+      <HeroBackdrop
+        videoRef={videoRef}
+        frameRef={frameRef}
+        scrimRef={scrimRef}
+        dissolveRef={dissolveRef}
+      />
 
-      {/* particles */}
-      <div className="pointer-events-none absolute inset-0">
-        {Array.from({ length: 30 }).map((_, i) => (
-          <span
-            key={i}
-            className="absolute h-1 w-1 rounded-full bg-white/40 animate-particle-float"
-            style={{
-              left: `${(i * 37) % 100}%`,
-              top: `${(i * 71) % 100}%`,
-              animationDuration: `${4 + (i % 5)}s`,
-              animationDelay: `${i * 0.15}s`,
-            }}
-          />
-        ))}
+      <div className="relative z-10 flex h-full items-center">
+        <div className="mx-auto w-full max-w-7xl px-6 pt-24 md:px-10">
+          <div ref={contentRef} className="will-change-transform">
+            <HeroCopy />
+          </div>
+        </div>
       </div>
 
-      <motion.div
-        style={{ opacity }}
-        className="relative z-10 mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-between px-6 pt-40 pb-16"
-      >
-        <div>
-          <Reveal delay={0.1}>
-            <div className="inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-[0.7rem] uppercase tracking-[0.25em] text-muted-foreground">
-              <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--electric)] animate-pulse-glow" />
-              Concours-level detailing · São Paulo
-            </div>
-          </Reveal>
-
-          <h1 className="mt-8 max-w-5xl font-display text-[clamp(2.75rem,8vw,7.5rem)] font-light leading-[0.95] tracking-[-0.04em]">
-            <Reveal delay={0.15} blur>
-              <span className="block">Seu carro merece</span>
-            </Reveal>
-            <Reveal delay={0.28} blur>
-              <span className="block italic text-silver font-extralight">um acabamento</span>
-            </Reveal>
-            <Reveal delay={0.41} blur>
-              <span className="block">de outro nível.</span>
-            </Reveal>
-          </h1>
-
-          <Reveal delay={0.5}>
-            <p className="mt-8 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">
-              Um santuário para máquinas raras. Vitrificação, PPF e correção de pintura executados
-              com precisão obsessiva por especialistas certificados.
-            </p>
-          </Reveal>
-
-          <Reveal delay={0.65}>
-            <div className="mt-10 flex flex-wrap items-center gap-4">
-              <GlowButton href="#contato">Agendar agora</GlowButton>
-              <GlowButton href="#servicos" variant="ghost">
-                Conhecer serviços
-              </GlowButton>
-            </div>
-            <p className="mt-5 text-xs tracking-wide text-muted-foreground">
-              Resposta em até 2h úteis · sem compromisso
-            </p>
-          </Reveal>
-        </div>
-
-        {/* indicators */}
-        <Reveal delay={0.85} className="mt-16">
-          <div className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl glass">
-            {HERO_INDICATORS.map((indicator) => (
-              <div
-                key={indicator.label}
-                className="bg-background/40 px-6 py-6 transition-colors duration-500 hover:bg-white/[0.03] md:py-7"
-              >
-                <div className="font-display text-2xl font-light md:text-4xl">
-                  {indicator.value}
-                </div>
-                <div className="mt-1 text-[0.7rem] uppercase tracking-[0.2em] text-muted-foreground">
-                  {indicator.label}
-                </div>
-              </div>
-            ))}
-          </div>
-        </Reveal>
-      </motion.div>
-
-      {/* scroll cue */}
-      <motion.div
-        className="pointer-events-none absolute bottom-6 left-1/2 z-10 -translate-x-1/2 text-[0.65rem] tracking-[0.3em] text-muted-foreground uppercase"
-        animate={{ opacity: [0.3, 1, 0.3] }}
-        transition={{ duration: 3, repeat: Infinity }}
-      >
-        Scroll
-      </motion.div>
-
-      {/* dissolve into next section */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-background" />
+      <HeroScrollCue cueRef={cueRef} />
     </section>
   );
 }
