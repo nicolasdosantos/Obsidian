@@ -12,10 +12,18 @@ dist
 dist-ssr
 .output
 .vinxi
-.tanstack/**
+# The directory itself, not just its contents: `.tanstack/**` leaves the entry
+# itself untracked-but-visible to some tooling.
+.tanstack
 .nitro
 *.local
 *.tsbuildinfo
+
+# Secrets. `*.local` above only catches `.env.local`, so the rest are spelled
+# out — this repository is public.
+.env
+.env.*
+!.env.example
 
 # Wrangler / Cloudflare
 .wrangler/
@@ -28,6 +36,9 @@ dist-ssr
 .workspace/
 .git.orphan-lovable-pointer.bak
 .lovable/
+
+# Local agent/tooling config (machine-specific, not part of the project)
+.claude/
 
 # Editor directories and files
 .vscode/*
