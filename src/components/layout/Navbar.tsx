@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronRight, Menu, X } from "lucide-react";
 
@@ -8,7 +9,11 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState("");
+  // `document` only exists once hydrated, and the overlay is portalled into it.
+  const [mounted, setMounted] = useState(false);
   const firstLinkRef = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -48,20 +53,26 @@ export function Navbar() {
         initial={{ y: -40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-        className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${
-          scrolled
-            ? "border-b border-white/[0.06] bg-background/70 shadow-[0_1px_0_0_oklch(1_0_0/0.04),0_20px_40px_-30px_oklch(0_0_0/0.8)] backdrop-blur-xl"
-            : "border-b border-transparent"
+        className={`fixed inset-x-0 top-0 z-50 px-4 transition-[padding] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          scrolled ? "pt-3" : "pt-0"
         }`}
       >
-        {/* hairline gradient accent, only visible once scrolled */}
+        {/* Detaches from the top edge into a floating pill once the page moves,
+            so the navbar stops competing with the hero footage and reads as a
+            control surface sitting above the content. */}
         <div
-          className={`absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-[color:var(--electric)]/40 to-transparent transition-opacity duration-700 ${
-            scrolled ? "opacity-100" : "opacity-0"
+          className={`relative mx-auto flex items-center justify-between transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            scrolled
+              ? "max-w-5xl rounded-full glass-strong px-6 py-3 shadow-[0_20px_50px_-30px_oklch(0_0_0/0.9)]"
+              : "max-w-7xl rounded-none border border-transparent px-6 py-5"
           }`}
-        />
-
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+        >
+          {/* hairline gradient accent tracing the top of the pill */}
+          <div
+            className={`pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[color:var(--electric)]/50 to-transparent transition-opacity duration-700 ${
+              scrolled ? "opacity-100" : "opacity-0"
+            }`}
+          />
           <a href="#" className="group flex items-center gap-2.5" data-cursor="hover">
             <div className="relative h-7 w-7 shrink-0">
               <img
@@ -76,7 +87,7 @@ export function Navbar() {
             </span>
           </a>
 
-          <nav className="hidden items-center gap-9 md:flex">
+          <nav className="hidden items-center gap-9 lg:flex">
             {NAV_LINKS.map((l) => (
               <a
                 key={l.href}
@@ -100,7 +111,7 @@ export function Navbar() {
           <a
             href="#contato"
             data-cursor="hover"
-            className="group/cta relative hidden overflow-hidden rounded-full glass px-5 py-2.5 text-xs font-medium tracking-wider uppercase transition-all duration-500 hover:border-transparent hover:shadow-[0_0_30px_oklch(0.72_0.17_245/0.25)] md:inline-flex md:items-center md:gap-2"
+            className="group/cta relative hidden overflow-hidden rounded-full glass px-5 py-2.5 text-xs font-medium tracking-wider uppercase transition-all duration-500 hover:border-transparent hover:shadow-[0_0_30px_oklch(0.72_0.17_245/0.25)] lg:inline-flex lg:items-center lg:gap-2"
           >
             <span className="absolute inset-0 -z-10 bg-gradient-to-r from-[color:var(--electric)] to-[color:var(--gold)] opacity-0 transition-opacity duration-500 group-hover/cta:opacity-100" />
             <span className="relative text-foreground transition-colors duration-500 group-hover/cta:text-background">
@@ -114,69 +125,80 @@ export function Navbar() {
             onClick={() => setOpen(true)}
             aria-label="Abrir menu"
             aria-expanded={open}
-            className="grid h-10 w-10 place-items-center rounded-full glass transition-colors duration-300 hover:bg-white/[0.08] md:hidden"
+            className="grid h-10 w-10 place-items-center rounded-full glass transition-colors duration-300 hover:bg-white/[0.08] lg:hidden"
           >
             <Menu className="h-4 w-4" />
           </button>
         </div>
       </motion.header>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menu de navegação"
-            className="fixed inset-0 z-[100] overflow-hidden bg-background/97 backdrop-blur-xl md:hidden"
-          >
-            <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-[color:var(--electric)]/10 blur-[100px]" />
+      {/* Portalled to <body> rather than left inline, because ScrollTrigger pins
+          the hero with `pinSpacing`, which reparents that <section> into a
+          wrapper div React knows nothing about. React then tries to mount this
+          overlay using the hero as its insertion reference and throws
+          `insertBefore ... not a child of this node`, taking the whole page down
+          to the error boundary. Only reachable between 768px and the `lg` inline
+          nav, since narrower viewports never pin. */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {open && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3 }}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Menu de navegação"
+                className="fixed inset-0 z-[100] overflow-hidden bg-background/97 backdrop-blur-xl lg:hidden"
+              >
+                <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-[color:var(--electric)]/10 blur-[100px]" />
 
-            <div className="relative flex items-center justify-between px-6 py-5">
-              <span className="text-[0.95rem] font-semibold tracking-[0.2em] text-silver">
-                OBSIDIAN
-              </span>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Fechar menu"
-                className="grid h-10 w-10 place-items-center rounded-full glass transition-colors duration-300 hover:bg-white/[0.08]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <nav className="relative mt-12 flex flex-col items-center gap-7 px-6">
-              {NAV_LINKS.map((l, i) => (
-                <motion.a
-                  key={l.href}
-                  ref={i === 0 ? firstLinkRef : undefined}
-                  href={l.href}
-                  onClick={() => setOpen(false)}
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.06, duration: 0.4 }}
-                  className="font-display text-3xl font-light text-foreground transition-colors duration-300 hover:text-silver"
-                >
-                  {l.label}
-                </motion.a>
-              ))}
-              <motion.a
-                href="#contato"
-                onClick={() => setOpen(false)}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: NAV_LINKS.length * 0.06, duration: 0.4 }}
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[color:var(--electric)] to-[color:var(--gold)] px-6 py-3 text-xs font-medium tracking-wider uppercase text-background"
-              >
-                Agendar <ChevronRight className="h-3.5 w-3.5" />
-              </motion.a>
-            </nav>
-          </motion.div>
+                <div className="relative flex items-center justify-between px-6 py-5">
+                  <span className="text-[0.95rem] font-semibold tracking-[0.2em] text-silver">
+                    OBSIDIAN
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    aria-label="Fechar menu"
+                    className="grid h-10 w-10 place-items-center rounded-full glass transition-colors duration-300 hover:bg-white/[0.08]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <nav className="relative mt-12 flex flex-col items-center gap-7 px-6">
+                  {NAV_LINKS.map((l, i) => (
+                    <motion.a
+                      key={l.href}
+                      ref={i === 0 ? firstLinkRef : undefined}
+                      href={l.href}
+                      onClick={() => setOpen(false)}
+                      initial={{ opacity: 0, y: 16 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.06, duration: 0.4 }}
+                      className="font-display text-3xl font-light text-foreground transition-colors duration-300 hover:text-silver"
+                    >
+                      {l.label}
+                    </motion.a>
+                  ))}
+                  <motion.a
+                    href="#contato"
+                    onClick={() => setOpen(false)}
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: NAV_LINKS.length * 0.06, duration: 0.4 }}
+                    className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[color:var(--electric)] to-[color:var(--gold)] px-6 py-3 text-xs font-medium tracking-wider uppercase text-background"
+                  >
+                    Agendar <ChevronRight className="h-3.5 w-3.5" />
+                  </motion.a>
+                </nav>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
         )}
-      </AnimatePresence>
     </>
   );
 }
