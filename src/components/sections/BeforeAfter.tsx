@@ -61,6 +61,7 @@ export function BeforeAfter() {
             onMouseUp={() => (dragging.current = false)}
             onMouseLeave={() => (dragging.current = false)}
             onTouchMove={(e) => onMove(e.touches[0].clientX)}
+            data-cursor="drag"
             className="relative mt-16 aspect-[16/10] w-full cursor-ew-resize select-none overflow-hidden rounded-3xl glass"
           >
             <img
