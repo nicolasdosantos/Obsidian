@@ -132,13 +132,16 @@ export function Navbar() {
         </div>
       </motion.header>
 
-      {/* Portalled to <body> rather than left inline, because ScrollTrigger pins
-          the hero with `pinSpacing`, which reparents that <section> into a
-          wrapper div React knows nothing about. React then tries to mount this
-          overlay using the hero as its insertion reference and throws
-          `insertBefore ... not a child of this node`, taking the whole page down
-          to the error boundary. Only reachable between 768px and the `lg` inline
-          nav, since narrower viewports never pin. */}
+      {/* Portalled to <body> rather than left inline. Originally required
+          because ScrollTrigger pinned the hero with `pinSpacing`, which
+          reparented that <section> into a wrapper div React knew nothing
+          about — React then tried to mount this overlay using the hero as
+          its insertion reference and threw `insertBefore ... not a child of
+          this node`, taking the whole page down to the error boundary. The
+          hero has since moved off `pin: true` (see `use-hero-scroll-scrub`),
+          so that specific reparenting no longer happens, but the portal
+          stays: it's still the right place for a modal-like overlay to live,
+          and it costs nothing to keep the insulation. */}
       {mounted &&
         createPortal(
           <AnimatePresence>

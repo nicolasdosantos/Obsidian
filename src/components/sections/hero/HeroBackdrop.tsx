@@ -1,55 +1,63 @@
 import { type RefObject } from "react";
 
 interface HeroBackdropProps {
-  videoRef: RefObject<HTMLVideoElement | null>;
+  canvasRef: RefObject<HTMLCanvasElement | null>;
   /**
-   * Wrapper the scroll parallax scales. Kept separate from the `<video>` so the
-   * transform never fights the element's own `object-fit` cropping.
+   * Wrapper the scroll parallax scales. Kept separate from the `<canvas>` so
+   * the transform never fights the canvas's own manual cover-fit drawing.
    */
   frameRef: RefObject<HTMLDivElement | null>;
   /** Readability scrim; its opacity eases off as the copy scrolls away. */
   scrimRef: RefObject<HTMLDivElement | null>;
   /** Bottom fade that dissolves the hero into the section below it. */
   dissolveRef: RefObject<HTMLDivElement | null>;
+  /** Frames are ready — safe to reveal the canvas over the poster. */
+  framesLoaded: boolean;
 }
 
 /**
  * Full-bleed cinematic backdrop.
  *
- * Layer order, bottom to top: video → readability scrim → vignette → dissolve.
- * The whole stack is `pointer-events-none` so the copy above stays interactive,
- * and only the video frame carries a transform, which keeps the composite cheap
- * enough to hold 60fps while scrubbing.
+ * Layer order, bottom to top: poster → canvas sequence → readability scrim →
+ * vignette → dissolve. The poster stays mounted underneath for the entire
+ * lifetime of the component — it's what's visible before the frame sequence
+ * has finished preloading (and permanently, for `prefers-reduced-motion`,
+ * since no sequence is requested in that case) — and the canvas simply fades
+ * in on top of it once frames are ready.
+ *
+ * The whole stack is `pointer-events-none` so the copy above stays
+ * interactive, and only the frame wrapper carries a transform, which keeps
+ * the composite cheap enough to hold 60fps while scrubbing.
  */
-export function HeroBackdrop({ videoRef, frameRef, scrimRef, dissolveRef }: HeroBackdropProps) {
+export function HeroBackdrop({
+  canvasRef,
+  frameRef,
+  scrimRef,
+  dissolveRef,
+  framesLoaded,
+}: HeroBackdropProps) {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
       <div
         ref={frameRef}
         className="absolute inset-0 will-change-transform [backface-visibility:hidden]"
       >
-        <video
-          ref={videoRef}
-          // `autoPlay` is intentionally omitted: playback is driven from scroll
-          // position, so the element is primed (played, then immediately paused
-          // on the first frame) from JS instead. Muted + playsInline keeps that
-          // permitted everywhere, iOS included.
-          muted
-          playsInline
-          preload="auto"
-          // Encoded from the clip's own first frame, so there is no visual
-          // hand-off when the video takes over.
-          poster="/car-poster.jpg"
-          disablePictureInPicture
-          disableRemotePlayback
+        {/* Encoded from the sequence's own first frame, so there is no visual
+            hand-off once the canvas takes over. */}
+        <img
+          src="/car-poster.jpg"
+          alt=""
           aria-hidden="true"
-          tabIndex={-1}
-          // Portrait viewports crop hard, so bias the framing toward the car on
-          // the right of frame rather than centring on empty workshop floor.
+          // Portrait viewports crop hard, so bias the framing toward the car
+          // on the right of frame rather than centring on empty workshop floor.
           className="h-full w-full object-cover object-[64%_50%] md:object-center"
-        >
-          <source src="/Car.mp4" type="video/mp4" />
-        </video>
+        />
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full transition-opacity duration-500 ease-out"
+          style={{ opacity: framesLoaded ? 1 : 0 }}
+        />
       </div>
 
       {/* Readability scrim: weighted to the left, where the copy sits. */}

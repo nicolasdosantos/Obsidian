@@ -20,7 +20,7 @@ Landing page institucional de alta conversão para a **OBSIDIAN Auto Detailing**
 
 ## Visão geral
 
-Página única com SSR, construída para ser rápida, fluida e visualmente premium — coerente com o posicionamento de uma marca de detalhamento automotivo de alto padrão. A tese do projeto é que **o movimento é parte do produto**: um hero cinematográfico cujo vídeo é rebobinado pelo scroll, uma linha de luz contínua que atravessa a página inteira, e microinterações que reforçam a ideia de precisão obsessiva que o serviço vende.
+Página única com SSR, construída para ser rápida, fluida e visualmente premium — coerente com o posicionamento de uma marca de detalhamento automotivo de alto padrão. A tese do projeto é que **o movimento é parte do produto**: um hero cinematográfico cuja sequência de frames é "rebobinada" pelo scroll, uma linha de luz contínua que atravessa a página inteira, e microinterações que reforçam a ideia de precisão obsessiva que o serviço vende.
 
 Sem backend, sem estado global e sem chamadas de API — conteúdo estático servido via SSR, o que mantém o projeto simples de manter e muito rápido de carregar.
 
@@ -40,7 +40,7 @@ Sem backend, sem estado global e sem chamadas de API — conteúdo estático ser
 
 ## Destaques de implementação
 
-- **Hero cinematográfico com scrub de vídeo** — a seção é fixada (`pin`) e o playhead de `Car.mp4` é acoplado ao progresso do scroll, então o carro "anda" conforme o visitante desce. Toda a coreografia vive em `sections/hero/use-hero-cinematic.ts` e `video-scrubber.ts`, separada da marcação.
+- **Hero cinematográfico com scrub de canvas** — a seção cresce para ~2,5–3,1 viewports de altura (esse excedente é a "trilha" de scroll) e um wrapper interno fica pinado por cima enquanto ela rola, alternando `position: fixed`/`absolute` por JS a cada tick de scroll — `sticky` nativo não funciona aqui porque o `overflow-x-hidden` do `<main>` muda o containing block do CSS. A cada tick, o progresso de scroll seleciona um frame já pré-carregado (92 JPGs extraídos de `carro.mp4`) e o desenha num `<canvas>` via `drawImage` com cover-fit manual — nada de `<video>`: seek em vídeo força decode a cada tick e derruba frames sob scroll rápido, enquanto blitar uma imagem já decodificada é praticamente grátis. Toda a coreografia vive em `sections/hero/use-hero-scroll-scrub.ts`, `use-frame-sequence.ts` e `canvas-draw.ts`, separada da marcação.
 - **Rastro de luz contínuo** (`common/ScrollTrail.tsx`) — um único caminho SVG serpentino gerado por código a partir da altura real do bloco, desenhado por `stroke-dashoffset` conforme o scroll, com um losango da marca correndo na ponta e nós que acendem quando ele passa. A geometria se regenera via `ResizeObserver`, então continua correta ao adicionar seções.
 - **Medidor de brilho** (`common/GlossHud.tsx`) — leitura fixa no canto que sobe de 72 a 98 GU ("gloss units", a unidade real de um glossmeter) conforme a página desce. Ancorado a um elemento, não a porcentagens fixas do documento.
 - **Navbar flutuante** — cola no topo em tela cheia e se desprende numa pílula de vidro fumê ao rolar, com scroll-spy por `IntersectionObserver` e menu mobile em portal.
@@ -62,7 +62,9 @@ NotFoundError: Failed to execute 'insertBefore' on 'Node':
 The node before which the new node is to be inserted is not a child of this node.
 ```
 
-Era exatamente o caso do overlay do menu mobile, irmão do header: a página inteira caía no error boundary. A correção é montá-lo com `createPortal(..., document.body)`, que também é onde um modal deve viver. Vale como aviso: **qualquer elemento novo renderizado como irmão do hero corre o mesmo risco.**
+Era exatamente o caso do overlay do menu mobile, irmão do header: a página inteira caía no error boundary. A correção é montá-lo com `createPortal(..., document.body)`, que também é onde um modal deve viver.
+
+O hero em si não usa mais `pin: true` — a versão atual (`use-hero-scroll-scrub.ts`) pina o wrapper por JS, alternando `position: fixed`/`absolute`, então esse reparenting específico não acontece mais. O portal do menu mobile continua onde estava (é o lugar certo para um overlay de qualquer forma), mas o aviso geral vale para qualquer seção que volte a usar `ScrollTrigger` com `pin: true`: **qualquer elemento novo renderizado como irmão de uma seção pinada por `ScrollTrigger` corre o mesmo risco.**
 
 </details>
 
@@ -147,7 +149,8 @@ O Vite escolhe a porta livre e a imprime no terminal — normalmente `http://loc
 ## Estrutura do projeto
 
 ```
-public/                  Vídeo do hero (Car.mp4), poster, logo e favicons
+public/                  Vídeo-fonte do hero (carro.mp4), sequência extraída
+                          (hero-frames/frame-001.jpg...), poster, logo e favicons
 src/
 ├── assets/images/       Imagens das seções (hero, galeria, before/after, cta)
 ├── components/
@@ -158,10 +161,11 @@ src/
 │   ├── layout/          Navbar (pílula flutuante + scroll-spy + menu em portal), Footer
 │   └── sections/        Cada seção da landing page
 │       └── hero/        Marcação e coreografia do hero (backdrop, copy, scroll cue,
-│                        use-hero-cinematic, video-scrubber)
+│                        use-hero-scroll-scrub, use-frame-sequence, canvas-draw)
 ├── constants/           Dados estáticos das seções (services, packages, faq, nav...)
 ├── types/               Interfaces TypeScript compartilhadas
-├── hooks/               use-mobile, use-scroll-progress, use-isomorphic-layout-effect
+├── hooks/               use-mobile, use-scroll-progress, use-isomorphic-layout-effect,
+│                        use-prefers-reduced-motion
 ├── lib/                 gsap (registro central de plugins), app-events (bus de
 │                        lifecycle), utils, error-capture / error-page / error-reporting
 ├── styles/global.css    Tema (Tailwind v4 via @theme) e utilities customizadas
@@ -191,7 +195,7 @@ export default defineConfig({
 2. Build Command: `npm run build`. Output gerenciado pelo adapter Vercel do Nitro (`.vercel/output`).
 3. Configure variáveis de ambiente, se houver, em _Project Settings → Environment Variables_.
 
-`Car.mp4` tem ~3,6 MB e é servido de `public/`. Se o hero pesar no First Contentful Paint, o caminho é mover o vídeo para um CDN e manter `car-poster.jpg` como frame inicial.
+`public/hero-frames/` (92 JPGs extraídos de `carro.mp4`, ~4,2 MB no total) é pré-carregado inteiro no mount do hero — ver `use-frame-sequence.ts`. `carro.mp4` em si (~7,4 MB, 2268x912, com áudio embutido) fica em `public/` só como fonte para reextrair a sequência caso a duração/qualidade mude; ele não é mais servido ao visitante. Se o hero pesar no First Contentful Paint, os caminhos são: reduzir `FRAME_COUNT`/resolução dos JPGs, mover a sequência para um CDN, ou adiar o preload até a seção entrar em viewport. `car-poster.jpg` continua sendo o frame inicial mostrado antes do preload terminar.
 
 ## Notas de manutenção
 

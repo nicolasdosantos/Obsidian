@@ -8,7 +8,7 @@ import { HeroStats } from "./HeroStats";
  * Capped at 34rem (~545px) so the right two thirds of the frame stay clear and
  * the car remains the subject. Elements are tagged with `data-hero-fade` (fade
  * and rise) or wrapped in a `data-hero-line` mask (headline lines wipe up from
- * behind an edge); the intro timeline in `use-hero-cinematic` picks both up by
+ * behind an edge); the intro timeline in `use-hero-scroll-scrub` picks both up by
  * scoped selector, so this file stays purely presentational.
  */
 export function HeroCopy() {
